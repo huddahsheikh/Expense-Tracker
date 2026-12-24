@@ -7,12 +7,24 @@
 #include <sstream>
 using namespace std;
 
+static string normalizeCategory(string s) {
+    size_t start = s.find_first_not_of(" \t");
+    size_t end = s.find_last_not_of(" \t");
+    if (start == string::npos) return "Uncategorized";
+    s = s.substr(start, end - start + 1);
+    for (auto& c : s) c = tolower(static_cast<unsigned char>(c));
+    s[0] = toupper(static_cast<unsigned char>(s[0]));
+    return s;
+}
+
 ExpenseManager::ExpenseManager(const string& fileName) : fileName_(fileName) {
     load();
 }
 
 void ExpenseManager::add(const Expense& e) {
-    expenses_.push_back(e);
+    Expense copy = e;
+    copy.category = normalizeCategory(e.category);
+    expenses_.push_back(copy);
     save();
 }
 
@@ -131,6 +143,7 @@ void ExpenseManager::load() {
         } catch (...) {
             continue;  // skip broken lines
         }
+        e.category = normalizeCategory(e.category);
         expenses_.push_back(e);
     }
 }
