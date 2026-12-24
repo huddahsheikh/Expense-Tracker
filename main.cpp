@@ -9,11 +9,16 @@ void clearInput() {
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
 }
 
+string showDate(const Expense& e) {
+    return e.date.empty() ? "----------" : e.date;
+}
+
 void printExpenses(const ExpenseManager& manager) {
     const auto& list = manager.all();
     cout << fixed << setprecision(2);
     for (size_t i = 0; i < list.size(); i++) {
-        cout << i + 1 << ". " << list[i].description
+        cout << i + 1 << ". " << showDate(list[i])
+             << " | " << list[i].description
              << " | " << list[i].category
              << " | " << list[i].amount << "\n";
     }
@@ -34,6 +39,14 @@ void addExpense(ExpenseManager& manager) {
     cin.ignore();
     cout << "Category: ";
     getline(cin, e.category);
+    cout << "Date (YYYY-MM-DD, press Enter for today): ";
+    getline(cin, e.date);
+    if (e.date.empty()) {
+        e.date = ExpenseManager::today();
+    } else if (!ExpenseManager::isValidDate(e.date)) {
+        cout << "Invalid date. Use the format YYYY-MM-DD.\n";
+        return;
+    }
     manager.add(e);
     cout << "Added!\n";
 }
@@ -61,6 +74,13 @@ void printCategoryTotals(const ExpenseManager& manager) {
     }
 }
 
+void printMonthlySummary(const ExpenseManager& manager) {
+    cout << fixed << setprecision(2);
+    for (const auto& [month, sum] : manager.totalsByMonth()) {
+        cout << month << ": " << sum << "\n";
+    }
+}
+
 void searchExpenses(const ExpenseManager& manager) {
     cin.ignore();
     cout << "Search for: ";
@@ -74,8 +94,8 @@ void searchExpenses(const ExpenseManager& manager) {
     cout << fixed << setprecision(2);
     double sum = 0;
     for (const auto& e : results) {
-        cout << "- " << e.description << " | " << e.category
-             << " | " << e.amount << "\n";
+        cout << "- " << showDate(e) << " | " << e.description
+             << " | " << e.category << " | " << e.amount << "\n";
         sum += e.amount;
     }
     cout << results.size() << " match(es), total: " << sum << "\n";
@@ -93,10 +113,10 @@ int main() {
     ExpenseManager manager("expenses.txt");
     int choice = 0;
 
-    while (choice != 7) {
+    while (choice != 8) {
         cout << "\n1. Add expense\n2. List expenses\n3. Delete expense"
              << "\n4. Totals by category\n5. Search\n6. Export to CSV"
-             << "\n7. Exit\n> ";
+             << "\n7. Monthly summary\n8. Exit\n> ";
         if (!(cin >> choice)) {
             clearInput();
             choice = 0;
@@ -109,6 +129,7 @@ int main() {
         else if (choice == 4) printCategoryTotals(manager);
         else if (choice == 5) searchExpenses(manager);
         else if (choice == 6) exportCsv(manager);
+        else if (choice == 7) printMonthlySummary(manager);
     }
-    cout << "Goodbye!\n";
+    cout << "Thankyou For Using Our Expense Tracker!\n";
 }

@@ -1,6 +1,7 @@
 #include "ExpenseManager.h"
 #include <algorithm>
 #include <cctype>
+#include <ctime>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
@@ -38,6 +39,34 @@ map<string, double> ExpenseManager::totalsByCategory() const {
     return totals;
 }
 
+map<string, double> ExpenseManager::totalsByMonth() const {
+    map<string, double> totals;
+    for (const auto& e : expenses_) {
+        string month = e.date.size() >= 7 ? e.date.substr(0, 7) : "No date";
+        totals[month] += e.amount;
+    }
+    return totals;
+}
+
+string ExpenseManager::today() {
+    time_t now = time(nullptr);
+    tm* t = localtime(&now);
+    char buf[11];
+    strftime(buf, sizeof(buf), "%Y-%m-%d", t);
+    return buf;
+}
+
+bool ExpenseManager::isValidDate(const string& d) {
+    if (d.size() != 10 || d[4] != '-' || d[7] != '-') return false;
+    for (size_t i = 0; i < d.size(); i++) {
+        if (i == 4 || i == 7) continue;
+        if (!isdigit(static_cast<unsigned char>(d[i]))) return false;
+    }
+    int month = stoi(d.substr(5, 2));
+    int day = stoi(d.substr(8, 2));
+    return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+}
+
 static string toLower(string s) {
     transform(s.begin(), s.end(), s.begin(),
               [](unsigned char c) { return tolower(c); });
@@ -69,10 +98,10 @@ bool ExpenseManager::exportCsv(const string& fileName) const {
     ofstream out(fileName);
     if (!out) return false;
     out << fixed << setprecision(2);
-    out << "Description,Amount,Category\n";
+    out << "Date,Description,Amount,Category\n";
     for (const auto& e : expenses_) {
-        out << csvField(e.description) << ',' << e.amount << ','
-            << csvField(e.category) << '\n';
+        out << e.date << ',' << csvField(e.description) << ',' << e.amount
+            << ',' << csvField(e.category) << '\n';
     }
     return true;
 }
@@ -81,7 +110,8 @@ void ExpenseManager::save() const {
     ofstream out(fileName_);
     out << fixed << setprecision(2);
     for (const auto& e : expenses_) {
-        out << e.description << '\t' << e.amount << '\t' << e.category << '\n';
+        out << e.description << '\t' << e.amount << '\t' << e.category
+            << '\t' << e.date << '\n';
     }
 }
 
@@ -95,6 +125,7 @@ void ExpenseManager::load() {
         getline(ss, e.description, '\t');
         getline(ss, amountText, '\t');
         getline(ss, e.category, '\t');
+        getline(ss, e.date, '\t');  // empty for old 3-field lines
         try {
             e.amount = stod(amountText);
         } catch (...) {
