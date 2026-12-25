@@ -1,21 +1,27 @@
 #include <cmath>
 #include <cstdio>
+#include <iomanip>
 #include <iostream>
+#include <string>
+#include <vector>
 #include "ExpenseManager.h"
 using namespace std;
 
-static int passed = 0;
-static int failed = 0;
+// Counters for the test group that is running right now.
+static int currentPassed = 0;
+static int currentFailed = 0;
+static vector<string> currentFailures;
 
-// CHECK prints a message only when a test fails.
-#define CHECK(cond)                                                    \
-    do {                                                               \
-        if (cond) {                                                    \
-            passed++;                                                  \
-        } else {                                                       \
-            failed++;                                                  \
-            cout << "FAIL (line " << __LINE__ << "): " << #cond << "\n"; \
-        }                                                              \
+// CHECK records a pass, or remembers which line failed and why.
+#define CHECK(cond)                                                      \
+    do {                                                                 \
+        if (cond) {                                                      \
+            currentPassed++;                                             \
+        } else {                                                         \
+            currentFailed++;                                             \
+            currentFailures.push_back("line " + to_string(__LINE__) +    \
+                                      ": " + #cond);                     \
+        }                                                                \
     } while (0)
 
 static bool almostEqual(double a, double b) {
@@ -139,17 +145,48 @@ void testSaveAndLoad() {
     CHECK(second.all()[0].date == "2026-11-01");
 }
 
+// Runs one group of tests and prints a single report line for it.
+static void runTest(const string& name, void (*test)(), int& totalPassed,
+                    int& totalFailed) {
+    currentPassed = 0;
+    currentFailed = 0;
+    currentFailures.clear();
+    test();
+    totalPassed += currentPassed;
+    totalFailed += currentFailed;
+
+    string counts = to_string(currentPassed) + "/" +
+                    to_string(currentPassed + currentFailed);
+    cout << "  [" << (currentFailed == 0 ? "PASS" : "FAIL") << "] "
+         << left << setfill('.') << setw(30) << (name + " ") << setfill(' ')
+         << right << setw(7) << counts << "\n";
+    for (const auto& failure : currentFailures) {
+        cout << "           -> " << failure << "\n";
+    }
+}
+
 int main() {
-    testDateValidation();
-    testCategoryCleanup();
-    testTotals();
-    testOldRecordsWithoutDate();
-    testRemove();
-    testUpdate();
-    testSearch();
-    testSaveAndLoad();
+    const string bar(46, '=');
+    cout << "\n" << bar << "\n"
+         << "        EXPENSE TRACKER - UNIT TESTS\n"
+         << bar << "\n";
+
+    int totalPassed = 0, totalFailed = 0;
+    runTest("Date validation", testDateValidation, totalPassed, totalFailed);
+    runTest("Category cleanup", testCategoryCleanup, totalPassed, totalFailed);
+    runTest("Totals", testTotals, totalPassed, totalFailed);
+    runTest("Old records (no date)", testOldRecordsWithoutDate, totalPassed, totalFailed);
+    runTest("Remove", testRemove, totalPassed, totalFailed);
+    runTest("Update (edit)", testUpdate, totalPassed, totalFailed);
+    runTest("Search", testSearch, totalPassed, totalFailed);
+    runTest("Save and load", testSaveAndLoad, totalPassed, totalFailed);
 
     resetFile();
-    cout << "\nPassed: " << passed << "   Failed: " << failed << "\n";
-    return failed == 0 ? 0 : 1;
+    cout << string(46, '-') << "\n"
+         << "  Passed : " << totalPassed << "\n"
+         << "  Failed : " << totalFailed << "\n"
+         << "  Result : "
+         << (totalFailed == 0 ? "ALL TESTS PASSED" : "SOME TESTS FAILED") << "\n"
+         << bar << "\n";
+    return totalFailed == 0 ? 0 : 1;
 }
