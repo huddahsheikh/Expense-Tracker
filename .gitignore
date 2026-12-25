@@ -2,3 +2,4 @@
 *.o
 expenses.txt
 expenses.csv
+test_data.txt
