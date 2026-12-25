@@ -297,10 +297,13 @@ void printGoodbye(const ExpenseManager& manager, int added, int edited, int dele
          << "          THANK YOU FOR USING\n"
          << "            EXPENSE TRACKER\n"
          << bar << "\n"
-         << "  This session:  Added " << added << "  |  Edited " << edited
-         << "  |  Deleted " << deleted << "\n"
-         << "  Saved:         " << manager.all().size() << " expense(s)  |  Total: "
-         << money(manager.total()) << "\n"
+         << "  This session\n"
+         << "    Added    : " << added << "\n"
+         << "    Edited   : " << edited << "\n"
+         << "    Deleted  : " << deleted << "\n\n"
+         << "  Saved\n"
+         << "    Expenses : " << manager.all().size() << "\n"
+         << "    Total    : " << money(manager.total()) << "\n\n"
          << "  Your data is stored in expenses.txt\n\n"
          << "  See you next time!\n"
          << bar << "\n";
