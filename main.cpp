@@ -68,45 +68,67 @@ void editExpense(ExpenseManager& manager) {
     }
     clearInput();  // throw away the rest of that line
 
-    Expense e = manager.all()[n - 1];  // a copy we can change
-    string input;
-    cout << "Press Enter to keep the current value.\n";
-
-    cout << "Description [" << e.description << "]: ";
-    getline(cin, input);
-    if (!input.empty()) e.description = input;
-
-    cout << fixed << setprecision(2);
-    cout << "Amount [" << e.amount << "]: ";
-    getline(cin, input);
-    if (!input.empty()) {
-        try {
-            size_t used = 0;
-            double value = stod(input, &used);
-            if (used != input.size()) throw invalid_argument("extra text");
-            e.amount = value;
-        } catch (...) {
-            cout << "Invalid amount. Nothing was changed.\n";
-            return;
+    int field = 0;
+    while (field != 5) {
+        const Expense& current = manager.all()[n - 1];
+        cout << fixed << setprecision(2);
+        cout << "\nEditing: " << showDate(current) << " | " << current.description
+             << " | " << current.category << " | " << current.amount << "\n";
+        cout << "What do you want to change?\n"
+             << "1. Description\n2. Amount\n3. Category\n4. Date\n5. Done\n> ";
+        if (!(cin >> field)) {
+            clearInput();
+            field = 0;
+            cout << "Please enter a number.\n";
+            continue;
         }
-    }
-
-    cout << "Category [" << e.category << "]: ";
-    getline(cin, input);
-    if (!input.empty()) e.category = input;
-
-    cout << "Date [" << showDate(e) << "]: ";
-    getline(cin, input);
-    if (!input.empty()) {
-        if (!ExpenseManager::isValidDate(input)) {
-            cout << "Invalid date. Nothing was changed.\n";
-            return;
+        clearInput();
+        if (field == 5) break;
+        if (field < 1 || field > 4) {
+            cout << "Please choose 1 to 5.\n";
+            continue;
         }
-        e.date = input;
-    }
 
-    manager.update(n, e);
-    cout << "Updated!\n";
+        Expense e = manager.all()[n - 1];  // a copy we can change
+        string input;
+
+        if (field == 1) {
+            cout << "New description: ";
+            getline(cin, input);
+            if (input.empty()) {
+                cout << "Description can't be empty. Nothing was changed.\n";
+                continue;
+            }
+            e.description = input;
+        } else if (field == 2) {
+            cout << "New amount: ";
+            getline(cin, input);
+            try {
+                size_t used = 0;
+                double value = stod(input, &used);
+                if (used != input.size() || value < 0) throw invalid_argument("bad");
+                e.amount = value;
+            } catch (...) {
+                cout << "Invalid amount. Nothing was changed.\n";
+                continue;
+            }
+        } else if (field == 3) {
+            cout << "New category: ";
+            getline(cin, input);
+            e.category = input;
+        } else if (field == 4) {
+            cout << "New date (YYYY-MM-DD): ";
+            getline(cin, input);
+            if (!ExpenseManager::isValidDate(input)) {
+                cout << "Invalid date. Nothing was changed.\n";
+                continue;
+            }
+            e.date = input;
+        }
+
+        manager.update(n, e);
+        cout << "Updated!\n";
+    }
 }
 
 void deleteExpense(ExpenseManager& manager) {
@@ -190,5 +212,5 @@ int main() {
         else if (choice == 7) exportCsv(manager);
         else if (choice == 8) printMonthlySummary(manager);
     }
-    cout << "Goodbye!\n";
+    cout << "Thank you for using the Expense Tracker!\n";
 }
