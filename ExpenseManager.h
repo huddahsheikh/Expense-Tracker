@@ -9,7 +9,8 @@ public:
     explicit ExpenseManager(const std::string& fileName);
 
     void add(const Expense& e);
-    bool remove(size_t number);  // number starts at 1
+    bool update(size_t number, const Expense& e);  // number starts at 1
+    bool remove(size_t number);                    // number starts at 1
     const std::vector<Expense>& all() const;
     double total() const;
     std::map<std::string, double> totalsByCategory() const;

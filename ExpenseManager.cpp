@@ -28,6 +28,15 @@ void ExpenseManager::add(const Expense& e) {
     save();
 }
 
+bool ExpenseManager::update(size_t number, const Expense& e) {
+    if (number < 1 || number > expenses_.size()) return false;
+    Expense copy = e;
+    copy.category = normalizeCategory(e.category);
+    expenses_[number - 1] = copy;
+    save();
+    return true;
+}
+
 bool ExpenseManager::remove(size_t number) {
     if (number < 1 || number > expenses_.size()) return false;
     expenses_.erase(expenses_.begin() + (number - 1));

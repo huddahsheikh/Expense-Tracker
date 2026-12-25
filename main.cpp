@@ -1,6 +1,8 @@
 #include <iostream>
 #include <iomanip>
 #include <limits>
+#include <stdexcept>
+#include <string>
 #include "ExpenseManager.h"
 using namespace std;
 
@@ -49,6 +51,62 @@ void addExpense(ExpenseManager& manager) {
     }
     manager.add(e);
     cout << "Added!\n";
+}
+
+void editExpense(ExpenseManager& manager) {
+    if (manager.all().empty()) {
+        cout << "Nothing to edit.\n";
+        return;
+    }
+    printExpenses(manager);
+    cout << "Number to edit: ";
+    size_t n;
+    if (!(cin >> n) || n < 1 || n > manager.all().size()) {
+        clearInput();
+        cout << "Invalid number.\n";
+        return;
+    }
+    clearInput();  // throw away the rest of that line
+
+    Expense e = manager.all()[n - 1];  // a copy we can change
+    string input;
+    cout << "Press Enter to keep the current value.\n";
+
+    cout << "Description [" << e.description << "]: ";
+    getline(cin, input);
+    if (!input.empty()) e.description = input;
+
+    cout << fixed << setprecision(2);
+    cout << "Amount [" << e.amount << "]: ";
+    getline(cin, input);
+    if (!input.empty()) {
+        try {
+            size_t used = 0;
+            double value = stod(input, &used);
+            if (used != input.size()) throw invalid_argument("extra text");
+            e.amount = value;
+        } catch (...) {
+            cout << "Invalid amount. Nothing was changed.\n";
+            return;
+        }
+    }
+
+    cout << "Category [" << e.category << "]: ";
+    getline(cin, input);
+    if (!input.empty()) e.category = input;
+
+    cout << "Date [" << showDate(e) << "]: ";
+    getline(cin, input);
+    if (!input.empty()) {
+        if (!ExpenseManager::isValidDate(input)) {
+            cout << "Invalid date. Nothing was changed.\n";
+            return;
+        }
+        e.date = input;
+    }
+
+    manager.update(n, e);
+    cout << "Updated!\n";
 }
 
 void deleteExpense(ExpenseManager& manager) {
@@ -113,10 +171,10 @@ int main() {
     ExpenseManager manager("expenses.txt");
     int choice = 0;
 
-    while (choice != 8) {
-        cout << "\n1. Add expense\n2. List expenses\n3. Delete expense"
-             << "\n4. Totals by category\n5. Search\n6. Export to CSV"
-             << "\n7. Monthly summary\n8. Exit\n> ";
+    while (choice != 9) {
+        cout << "\n1. Add expense\n2. List expenses\n3. Edit expense"
+             << "\n4. Delete expense\n5. Totals by category\n6. Search"
+             << "\n7. Export to CSV\n8. Monthly summary\n9. Exit\n> ";
         if (!(cin >> choice)) {
             clearInput();
             choice = 0;
@@ -125,11 +183,12 @@ int main() {
         }
         if (choice == 1) addExpense(manager);
         else if (choice == 2) printExpenses(manager);
-        else if (choice == 3) deleteExpense(manager);
-        else if (choice == 4) printCategoryTotals(manager);
-        else if (choice == 5) searchExpenses(manager);
-        else if (choice == 6) exportCsv(manager);
-        else if (choice == 7) printMonthlySummary(manager);
+        else if (choice == 3) editExpense(manager);
+        else if (choice == 4) deleteExpense(manager);
+        else if (choice == 5) printCategoryTotals(manager);
+        else if (choice == 6) searchExpenses(manager);
+        else if (choice == 7) exportCsv(manager);
+        else if (choice == 8) printMonthlySummary(manager);
     }
-    cout << "Thankyou For Using Our Expense Tracker!\n";
+    cout << "Goodbye!\n";
 }
