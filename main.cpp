@@ -1,8 +1,11 @@
-#include <iostream>
+#include <algorithm>
 #include <iomanip>
+#include <iostream>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 #include "ExpenseManager.h"
 using namespace std;
 
@@ -15,16 +18,65 @@ string showDate(const Expense& e) {
     return e.date.empty() ? "----------" : e.date;
 }
 
-void printExpenses(const ExpenseManager& manager) {
-    const auto& list = manager.all();
-    cout << fixed << setprecision(2);
-    for (size_t i = 0; i < list.size(); i++) {
-        cout << i + 1 << ". " << showDate(list[i])
-             << " | " << list[i].description
-             << " | " << list[i].category
-             << " | " << list[i].amount << "\n";
+string money(double value) {
+    ostringstream out;
+    out << fixed << setprecision(2) << value;
+    return out.str();
+}
+
+string clip(const string& text, size_t maxLen) {
+    if (text.size() <= maxLen) return text;
+    return text.substr(0, maxLen - 3) + "...";
+}
+
+// Draws a table with borders. Column widths adjust to the data.
+void printTable(const vector<Expense>& list, bool numbered) {
+    const size_t MAX_DESC = 30, MAX_CAT = 20;
+    size_t numW = max<size_t>(1, to_string(list.size()).size());
+    size_t dateW = 10, descW = 11, catW = 8, amtW = 6;
+    double total = 0;
+    for (const auto& e : list) {
+        descW = max(descW, clip(e.description, MAX_DESC).size());
+        catW = max(catW, clip(e.category, MAX_CAT).size());
+        amtW = max(amtW, money(e.amount).size());
+        total += e.amount;
     }
-    cout << "Total: " << manager.total() << "\n";
+    amtW = max(amtW, money(total).size());
+
+    auto line = [&]() {
+        cout << '+';
+        if (numbered) cout << string(numW + 2, '-') << '+';
+        cout << string(dateW + 2, '-') << '+' << string(descW + 2, '-') << '+'
+             << string(catW + 2, '-') << '+' << string(amtW + 2, '-') << "+\n";
+    };
+    auto row = [&](const string& num, const string& date, const string& desc,
+                   const string& cat, const string& amt) {
+        cout << '|';
+        if (numbered) cout << ' ' << left << setw(numW) << num << " |";
+        cout << ' ' << left << setw(dateW) << date << " | "
+             << left << setw(descW) << desc << " | "
+             << left << setw(catW) << cat << " | "
+             << right << setw(amtW) << amt << " |\n";
+    };
+
+    line();
+    row("#", "Date", "Description", "Category", "Amount");
+    line();
+    for (size_t i = 0; i < list.size(); i++) {
+        row(to_string(i + 1), showDate(list[i]), clip(list[i].description, MAX_DESC),
+            clip(list[i].category, MAX_CAT), money(list[i].amount));
+    }
+    line();
+    row("", "", "TOTAL", "", money(total));
+    line();
+}
+
+void printExpenses(const ExpenseManager& manager) {
+    if (manager.all().empty()) {
+        cout << "No expenses yet.\n";
+        return;
+    }
+    printTable(manager.all(), true);
 }
 
 void addExpense(ExpenseManager& manager) {
@@ -171,14 +223,8 @@ void searchExpenses(const ExpenseManager& manager) {
         cout << "No matches.\n";
         return;
     }
-    cout << fixed << setprecision(2);
-    double sum = 0;
-    for (const auto& e : results) {
-        cout << "- " << showDate(e) << " | " << e.description
-             << " | " << e.category << " | " << e.amount << "\n";
-        sum += e.amount;
-    }
-    cout << results.size() << " match(es), total: " << sum << "\n";
+    printTable(results, false);
+    cout << results.size() << " match(es)\n";
 }
 
 void exportCsv(const ExpenseManager& manager) {
