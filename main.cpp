@@ -2,6 +2,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -12,6 +13,12 @@ using namespace std;
 void clearInput() {
     cin.clear();
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
+}
+
+void pause() {
+    cout << "\nPress Enter to continue...";
+    string dummy;
+    getline(cin, dummy);
 }
 
 string showDate(const Expense& e) {
@@ -71,6 +78,38 @@ void printTable(const vector<Expense>& list, bool numbered) {
     line();
 }
 
+// A small two-column table for totals (by category or by month).
+void printSummary(const string& label, const map<string, double>& totals) {
+    if (totals.empty()) {
+        cout << "No expenses yet.\n";
+        return;
+    }
+    size_t nameW = label.size(), amtW = 6;
+    double total = 0;
+    for (const auto& [name, sum] : totals) {
+        nameW = max(nameW, name.size());
+        amtW = max(amtW, money(sum).size());
+        total += sum;
+    }
+    amtW = max(amtW, money(total).size());
+
+    auto line = [&]() {
+        cout << '+' << string(nameW + 2, '-') << '+' << string(amtW + 2, '-') << "+\n";
+    };
+    auto row = [&](const string& name, const string& amt) {
+        cout << "| " << left << setw(nameW) << name << " | "
+             << right << setw(amtW) << amt << " |\n";
+    };
+
+    line();
+    row(label, "Amount");
+    line();
+    for (const auto& [name, sum] : totals) row(name, money(sum));
+    line();
+    row("TOTAL", money(total));
+    line();
+}
+
 void printExpenses(const ExpenseManager& manager) {
     if (manager.all().empty()) {
         cout << "No expenses yet.\n";
@@ -79,16 +118,15 @@ void printExpenses(const ExpenseManager& manager) {
     printTable(manager.all(), true);
 }
 
-void addExpense(ExpenseManager& manager) {
+int addExpense(ExpenseManager& manager) {
     Expense e;
-    cin.ignore();
     cout << "Description: ";
     getline(cin, e.description);
     cout << "Amount: ";
     if (!(cin >> e.amount)) {
         clearInput();
         cout << "Invalid amount.\n";
-        return;
+        return 0;
     }
     cin.ignore();
     cout << "Category: ";
@@ -99,16 +137,17 @@ void addExpense(ExpenseManager& manager) {
         e.date = ExpenseManager::today();
     } else if (!ExpenseManager::isValidDate(e.date)) {
         cout << "Invalid date. Use the format YYYY-MM-DD.\n";
-        return;
+        return 0;
     }
     manager.add(e);
     cout << "Added!\n";
+    return 1;
 }
 
-void editExpense(ExpenseManager& manager) {
+int editExpense(ExpenseManager& manager) {
     if (manager.all().empty()) {
         cout << "Nothing to edit.\n";
-        return;
+        return 0;
     }
     printExpenses(manager);
     cout << "Number to edit: ";
@@ -116,16 +155,16 @@ void editExpense(ExpenseManager& manager) {
     if (!(cin >> n) || n < 1 || n > manager.all().size()) {
         clearInput();
         cout << "Invalid number.\n";
-        return;
+        return 0;
     }
     clearInput();  // throw away the rest of that line
 
+    int changes = 0;
     int field = 0;
     while (field != 5) {
         const Expense& current = manager.all()[n - 1];
-        cout << fixed << setprecision(2);
         cout << "\nEditing: " << showDate(current) << " | " << current.description
-             << " | " << current.category << " | " << current.amount << "\n";
+             << " | " << current.category << " | " << money(current.amount) << "\n";
         cout << "What do you want to change?\n"
              << "1. Description\n2. Amount\n3. Category\n4. Date\n5. Done\n> ";
         if (!(cin >> field)) {
@@ -180,41 +219,34 @@ void editExpense(ExpenseManager& manager) {
 
         manager.update(n, e);
         cout << "Updated!\n";
+        changes++;
     }
+    return changes;
 }
 
-void deleteExpense(ExpenseManager& manager) {
+int deleteExpense(ExpenseManager& manager) {
     if (manager.all().empty()) {
         cout << "Nothing to delete.\n";
-        return;
+        return 0;
     }
     printExpenses(manager);
     cout << "Number to delete: ";
     size_t n;
-    if (!(cin >> n) || !manager.remove(n)) {
+    if (!(cin >> n)) {
         clearInput();
         cout << "Invalid number.\n";
-        return;
+        return 0;
+    }
+    clearInput();
+    if (!manager.remove(n)) {
+        cout << "Invalid number.\n";
+        return 0;
     }
     cout << "Deleted.\n";
-}
-
-void printCategoryTotals(const ExpenseManager& manager) {
-    cout << fixed << setprecision(2);
-    for (const auto& [category, sum] : manager.totalsByCategory()) {
-        cout << category << ": " << sum << "\n";
-    }
-}
-
-void printMonthlySummary(const ExpenseManager& manager) {
-    cout << fixed << setprecision(2);
-    for (const auto& [month, sum] : manager.totalsByMonth()) {
-        cout << month << ": " << sum << "\n";
-    }
+    return 1;
 }
 
 void searchExpenses(const ExpenseManager& manager) {
-    cin.ignore();
     cout << "Search for: ";
     string keyword;
     getline(cin, keyword);
@@ -235,28 +267,84 @@ void exportCsv(const ExpenseManager& manager) {
     }
 }
 
+void printMenu(const ExpenseManager& manager) {
+    const string bar(46, '=');
+    cout << "\n" << bar << "\n"
+         << "              EXPENSE TRACKER\n"
+         << bar << "\n"
+         << "  " << manager.all().size() << " expense(s)  |  Total: "
+         << money(manager.total()) << "\n\n"
+         << "  MANAGE\n"
+         << "    1. Add expense\n"
+         << "    2. Edit expense\n"
+         << "    3. Delete expense\n\n"
+         << "  VIEW\n"
+         << "    4. List expenses\n"
+         << "    5. Search\n\n"
+         << "  REPORTS\n"
+         << "    6. Totals by category\n"
+         << "    7. Monthly summary\n\n"
+         << "  DATA\n"
+         << "    8. Export to CSV\n\n"
+         << "    0. Exit\n"
+         << string(46, '-') << "\n"
+         << "Choose an option: ";
+}
+
+void printGoodbye(const ExpenseManager& manager, int added, int edited, int deleted) {
+    const string bar(46, '=');
+    cout << "\n" << bar << "\n"
+         << "          THANK YOU FOR USING\n"
+         << "            EXPENSE TRACKER\n"
+         << bar << "\n"
+         << "  This session:  Added " << added << "  |  Edited " << edited
+         << "  |  Deleted " << deleted << "\n"
+         << "  Saved:         " << manager.all().size() << " expense(s)  |  Total: "
+         << money(manager.total()) << "\n"
+         << "  Your data is stored in expenses.txt\n\n"
+         << "  See you next time!\n"
+         << bar << "\n";
+}
+
 int main() {
     ExpenseManager manager("expenses.txt");
-    int choice = 0;
+    int choice = -1;
+    int added = 0, edited = 0, deleted = 0;
 
-    while (choice != 9) {
-        cout << "\n1. Add expense\n2. List expenses\n3. Edit expense"
-             << "\n4. Delete expense\n5. Totals by category\n6. Search"
-             << "\n7. Export to CSV\n8. Monthly summary\n9. Exit\n> ";
+    while (true) {
+        printMenu(manager);
         if (!(cin >> choice)) {
+            if (cin.eof()) break;  // input ended, so stop instead of looping forever
             clearInput();
-            choice = 0;
             cout << "Please enter a number.\n";
+            pause();
             continue;
         }
-        if (choice == 1) addExpense(manager);
-        else if (choice == 2) printExpenses(manager);
-        else if (choice == 3) editExpense(manager);
-        else if (choice == 4) deleteExpense(manager);
-        else if (choice == 5) printCategoryTotals(manager);
-        else if (choice == 6) searchExpenses(manager);
-        else if (choice == 7) exportCsv(manager);
-        else if (choice == 8) printMonthlySummary(manager);
+        clearInput();  // throw away the rest of the line
+        cout << "\n";
+
+        if (choice == 0) {
+            cout << "Are you sure you want to exit? (y/n): ";
+            string answer;
+            getline(cin, answer);
+            if (cin.eof() || (!answer.empty() && (answer[0] == 'y' || answer[0] == 'Y'))) {
+                break;
+            }
+            continue;  // anything else goes back to the menu
+        }
+
+        switch (choice) {
+            case 1: added += addExpense(manager); break;
+            case 2: edited += editExpense(manager); break;
+            case 3: deleted += deleteExpense(manager); break;
+            case 4: printExpenses(manager); break;
+            case 5: searchExpenses(manager); break;
+            case 6: printSummary("Category", manager.totalsByCategory()); break;
+            case 7: printSummary("Month", manager.totalsByMonth()); break;
+            case 8: exportCsv(manager); break;
+            default: cout << "Please choose a number from the menu.\n";
+        }
+        pause();
     }
-    cout << "Thank you for using the Expense Tracker!\n";
+    printGoodbye(manager, added, edited, deleted);
 }
