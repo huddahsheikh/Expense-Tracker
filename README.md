@@ -1,5 +1,9 @@
 # Expense Tracker (C++)
 
+<p align="center">
+  <img src="banner.png" alt="Expense Tracker banner" width="900">
+</p>
+
 A command-line expense tracker written in C++17. Add, edit, search, and delete expenses, see clean table-style reports by category and by month, and export everything to CSV. Data is saved to a file automatically, and the core logic is covered by unit tests.
 
 ## Features
